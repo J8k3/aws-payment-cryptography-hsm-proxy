@@ -5355,8 +5355,8 @@ async fn arqc_verify_kq_arpc_method1_differential() -> anyhow::Result<()> {
             .send()
             .await?
             .auth_response_value()
-            .map(str::to_string)
-            .unwrap_or_default();
+            .unwrap_or_default()
+            .to_string();
 
         // Proxy KQ mode '1' (scheme '1' Mastercard): mode + scheme + 00E + key +
         // panseq + atc + un + txnlen(2B) + txn + 0x3B + arqc(8B) + arc(2B).
@@ -5526,8 +5526,8 @@ async fn arqc_verify_kq_arpc_method2_differential() -> anyhow::Result<()> {
             .send()
             .await?
             .auth_response_value()
-            .map(str::to_string)
-            .unwrap_or_default();
+            .unwrap_or_default()
+            .to_string();
 
         // Proxy KQ mode '2': ... 0x3B + arqc(8B) + CSU(4B) + PAD_len(1B) + PAD(nB).
         let mut wire = vec![b'2', b'1'];
