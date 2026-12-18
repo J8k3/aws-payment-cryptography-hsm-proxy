@@ -11,7 +11,10 @@ permissions:
 jobs:
   build-and-release:
     permissions:
-      contents: write   # gh release create: publishes the release and its assets
+      contents: write          # gh release create: publishes the release and its assets
+      id-token: write          # actions/attest: OIDC token for the Sigstore signing certificate
+      attestations: write      # actions/attest: stores the attestation on the repo
+      artifact-metadata: write # actions/attest: creates the artifact storage record
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -25,6 +28,13 @@ jobs:
         run: cargo test --tests
       - name: Build release binary
         run: cargo build --release
+      # Signed SLSA build provenance for the binary (public repo: Sigstore
+      # Public Good instance, recorded in its transparency log). Verify a
+      # download with: gh attestation verify apc-proxy -R J8k3/aws-payment-cryptography-hsm-proxy
+      - name: Attest build provenance
+        uses: actions/attest@v4
+        with:
+          subject-path: target/release/apc-proxy
       - name: Extract version from tag
         id: version
         run: echo "version=${GITHUB_REF_NAME#v}" >> "$GITHUB_OUTPUT"

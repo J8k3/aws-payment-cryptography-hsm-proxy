@@ -269,6 +269,16 @@ cargo build --release
 
 AWS credentials via the standard chain: IAM role, environment variables, `~/.aws/credentials`. Set `aws.profile` in `proxy.yaml` to use a named profile.
 
+### Verify a downloaded release binary
+
+Release binaries published after v0.5.0 carry a signed [GitHub artifact attestation](https://docs.github.com/actions/security-for-github-actions/using-artifact-attestations) (SLSA build provenance), made by the release workflow that built them. Check one before running it:
+
+```bash
+gh attestation verify apc-proxy -R J8k3/aws-payment-cryptography-hsm-proxy
+```
+
+It succeeds only if the file's digest matches a binary built by this repository's release workflow.
+
 ### Validate the config before serving
 
 ```bash
