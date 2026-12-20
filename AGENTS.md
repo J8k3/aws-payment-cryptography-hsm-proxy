@@ -11,7 +11,7 @@ from an unverified ("inferred") wire spec (wrong field offsets, a wrong
 PIN-block-format-code scheme). Back every decision with a *grounded* test framework
 whose evidence is sourced (manual cite and/or live-APC differential), so we claim
 only what we've verified and don't manufacture false confidence — and then **land
-the work by merging the feature branches to `main` once that verification is in
+the work by merging the feature branches to `master` once that verification is in
 place.** Note the precise grounding: the live differentials prove *wire fidelity*
 (diff-vs-APC) and agreement with APC's crypto (`apc`), not correctness against
 published standard test vectors (`vec`) — that stronger check is separate, later work.
@@ -31,7 +31,7 @@ F-padding) in the process. `GQ` (Visa-PVV DUKPT verify) is now **gated (68)** �
 not a proxy defect: APC's single-call `verify_pin_data` + DukptAttributes +
 VisaPin returns InternalServerException (verified live us-east-1 + us-west-2; the
 IBM3624 sibling and a two-call workaround both work). Repro filed for AWS. With
-the validated set green, **merge both branches to `main`.** The gated handlers
+the validated set green, **merge both branches to `master`.** The gated handlers
 (return 68) and the doc/MCP changes land with them. Do **not** merge a fix the
 harness hasn't backed. Auditing the still-unaudited handlers can run before or
 after the merge, but never block a validated fix from landing.
