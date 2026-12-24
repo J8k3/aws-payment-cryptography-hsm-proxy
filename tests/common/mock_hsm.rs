@@ -178,15 +178,22 @@ pub fn server_config_from_cert_pem(
                 .add(cert.expect("parse mock client CA"))
                 .expect("add client CA");
         }
-        let verifier = rustls::server::WebPkiClientVerifier::builder(Arc::new(roots))
-            .build()
-            .expect("client verifier");
-        rustls::ServerConfig::builder()
+        let verifier = rustls::server::WebPkiClientVerifier::builder_with_provider(
+            Arc::new(roots),
+            super::crypto_provider(),
+        )
+        .build()
+        .expect("client verifier");
+        rustls::ServerConfig::builder_with_provider(super::crypto_provider())
+            .with_safe_default_protocol_versions()
+            .expect("protocol versions")
             .with_client_cert_verifier(verifier)
             .with_single_cert(cert_chain, key)
             .expect("server config (mTLS)")
     } else {
-        rustls::ServerConfig::builder()
+        rustls::ServerConfig::builder_with_provider(super::crypto_provider())
+            .with_safe_default_protocol_versions()
+            .expect("protocol versions")
             .with_no_client_auth()
             .with_single_cert(cert_chain, key)
             .expect("server config")
