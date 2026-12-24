@@ -12,15 +12,24 @@ pub mod tls_certs;
 /// aws-lc-rs`, even though the library itself built fine.
 #[allow(dead_code)]
 pub fn install_default_crypto_provider() {
+    // Idempotent: only the first install in a test binary wins.
+    let _ = crypto_provider().as_ref().clone().install_default();
+}
+
+/// The crypto provider selected by cargo feature, for building rustls configs
+/// with `builder_with_provider` (the provider-less builders are deprecated).
+#[allow(dead_code)]
+pub fn crypto_provider() -> std::sync::Arc<rustls::crypto::CryptoProvider> {
+    // Deprecated in rustls 0.23.48 (no post-quantum); see hsm_client.rs.
     #[cfg(feature = "ring")]
+    #[allow(deprecated)]
     let provider = rustls::crypto::ring::default_provider();
     #[cfg(all(feature = "aws-lc-rs", not(feature = "ring")))]
     let provider = rustls::crypto::aws_lc_rs::default_provider();
     #[cfg(not(any(feature = "ring", feature = "aws-lc-rs")))]
     compile_error!("one of features 'ring' or 'aws-lc-rs' must be enabled");
 
-    // Idempotent: only the first install in a test binary wins.
-    let _ = provider.install_default();
+    std::sync::Arc::new(provider)
 }
 
 /// Read one complete length-prefixed Thales frame (`[len:2BE][body]`).

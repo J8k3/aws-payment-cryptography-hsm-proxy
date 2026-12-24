@@ -134,7 +134,12 @@ where
 /// The crate's rustls crypto provider, selected by cargo feature. Shared with
 /// the inbound listener's TLS setup in `server`.
 pub(crate) fn default_crypto_provider() -> Arc<rustls::crypto::CryptoProvider> {
+    // rustls 0.23.48 deprecated the ring provider because ring has no post-quantum
+    // key exchange. ring stays the default here until the default moves to
+    // aws-lc-rs (already supported: build with --no-default-features --features
+    // aws-lc-rs,thales); that switch is a separate decision.
     #[cfg(feature = "ring")]
+    #[allow(deprecated)]
     return Arc::new(rustls::crypto::ring::default_provider());
     #[cfg(all(feature = "aws-lc-rs", not(feature = "ring")))]
     return Arc::new(rustls::crypto::aws_lc_rs::default_provider());

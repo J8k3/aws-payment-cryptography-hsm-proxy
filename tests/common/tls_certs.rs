@@ -87,7 +87,9 @@ impl TlsCerts {
     /// No client auth.
     pub fn client_config(&self) -> Arc<rustls::ClientConfig> {
         Self::install_default_crypto();
-        let cfg = rustls::ClientConfig::builder()
+        let cfg = rustls::ClientConfig::builder_with_provider(super::crypto_provider())
+            .with_safe_default_protocol_versions()
+            .expect("protocol versions")
             .with_root_certificates(self.root_store())
             .with_no_client_auth();
         Arc::new(cfg)
@@ -97,7 +99,9 @@ impl TlsCerts {
     /// presents the supplied client cert for mTLS.
     pub fn client_config_with_auth(&self, client: &ClientCert) -> Arc<rustls::ClientConfig> {
         Self::install_default_crypto();
-        let cfg = rustls::ClientConfig::builder()
+        let cfg = rustls::ClientConfig::builder_with_provider(super::crypto_provider())
+            .with_safe_default_protocol_versions()
+            .expect("protocol versions")
             .with_root_certificates(self.root_store())
             .with_client_auth_cert(client.cert_chain.clone(), client.private_key.clone_key())
             .unwrap_or_else(|e| panic!("build client config with auth: {e}"));
