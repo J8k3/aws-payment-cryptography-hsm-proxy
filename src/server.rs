@@ -260,32 +260,24 @@ pub async fn run_with(
 }
 
 fn build_tls_config(tls: &TlsConfig) -> Result<rustls::ServerConfig> {
+    use rustls::pki_types::pem::PemObject;
     use rustls::pki_types::{CertificateDer, PrivateKeyDer};
-    use rustls_pemfile::{certs, private_key};
-    use std::fs::File;
-    use std::io::BufReader;
 
     let provider = default_crypto_provider();
 
-    let cert_chain: Vec<CertificateDer<'static>> = certs(&mut BufReader::new(
-        File::open(&tls.cert_file)
-            .map_err(|e| anyhow::anyhow!("opening cert_file {}: {e}", tls.cert_file.display()))?,
-    ))
-    .collect::<Result<_, _>>()
-    .map_err(|e| anyhow::anyhow!("parsing cert_file: {e}"))?;
+    let cert_chain: Vec<CertificateDer<'static>> = CertificateDer::pem_file_iter(&tls.cert_file)
+        .map_err(|e| anyhow::anyhow!("opening cert_file {}: {e}", tls.cert_file.display()))?
+        .collect::<Result<_, _>>()
+        .map_err(|e| anyhow::anyhow!("parsing cert_file: {e}"))?;
 
-    let key_der: PrivateKeyDer<'static> = private_key(&mut BufReader::new(
-        File::open(&tls.key_file)
-            .map_err(|e| anyhow::anyhow!("opening key_file {}: {e}", tls.key_file.display()))?,
-    ))
-    .map_err(|e| anyhow::anyhow!("parsing key_file: {e}"))?
-    .ok_or_else(|| anyhow::anyhow!("no private key found in {}", tls.key_file.display()))?;
+    let key_der: PrivateKeyDer<'static> = PrivateKeyDer::from_pem_file(&tls.key_file)
+        .map_err(|e| anyhow::anyhow!("reading key_file {}: {e}", tls.key_file.display()))?;
 
     if let Some(ca_path) = &tls.ca_file {
         let mut root_store = rustls::RootCertStore::empty();
-        for cert in certs(&mut BufReader::new(File::open(ca_path).map_err(|e| {
-            anyhow::anyhow!("opening ca_file {}: {e}", ca_path.display())
-        })?)) {
+        for cert in CertificateDer::pem_file_iter(ca_path)
+            .map_err(|e| anyhow::anyhow!("opening ca_file {}: {e}", ca_path.display()))?
+        {
             root_store
                 .add(cert.map_err(|e| anyhow::anyhow!("reading CA cert: {e}"))?)
                 .map_err(|e| anyhow::anyhow!("adding CA cert to store: {e}"))?;

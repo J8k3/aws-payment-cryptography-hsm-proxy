@@ -18,7 +18,7 @@ pub struct ProxyConfig {
     pub vendor: String,
     pub aws: AwsConfig,
     /// Maps legacy key identifiers (label or LMK-encrypted hex) to APC key ARNs.
-    #[serde(default)]
+    #[serde(default, deserialize_with = "null_as_default")]
     pub key_mappings: HashMap<String, String>,
     /// Optional discovery / passthrough configuration.
     pub discover: Option<DiscoverConfig>,
@@ -139,10 +139,21 @@ impl Default for ListenConfig {
     }
 }
 
+/// A section written as a bare key with only comments under it (`key_mappings:`)
+/// is YAML null. serde_yaml read that as an empty map; serde-saphyr rejects it,
+/// so accept null explicitly and fall back to the default.
+fn null_as_default<'de, D, T>(d: D) -> std::result::Result<T, D::Error>
+where
+    D: serde::Deserializer<'de>,
+    T: Default + Deserialize<'de>,
+{
+    Ok(Option::<T>::deserialize(d)?.unwrap_or_default())
+}
+
 impl ProxyConfig {
     pub fn from_yaml(path: &Path) -> Result<Self> {
         let content = std::fs::read_to_string(path)?;
-        Ok(serde_yaml::from_str(&content)?)
+        Ok(serde_saphyr::from_str(&content)?)
     }
 }
 
@@ -152,9 +163,22 @@ mod tests {
 
     const MINIMAL: &str = "vendor: thales_payshield\naws:\n  region: us-east-1\n";
 
+    // The shipped configs must keep parsing whatever YAML library is underneath
+    // (serde_yaml was replaced by serde-saphyr on 2026-12-24).
+    #[test]
+    fn shipped_configs_parse() {
+        for (name, yaml) in [
+            ("proxy.example.yaml", include_str!("../proxy.example.yaml")),
+            ("proxy.yaml", include_str!("../proxy.yaml")),
+        ] {
+            serde_saphyr::from_str::<ProxyConfig>(yaml)
+                .unwrap_or_else(|e| panic!("{name} does not parse: {e}"));
+        }
+    }
+
     #[test]
     fn minimal_config_parses() {
-        let cfg: ProxyConfig = serde_yaml::from_str(MINIMAL).expect("minimal config parses");
+        let cfg: ProxyConfig = serde_saphyr::from_str(MINIMAL).expect("minimal config parses");
         assert_eq!(cfg.vendor, "thales_payshield");
         assert!(cfg.listen.tls.is_none());
         assert!(cfg.listen.read_timeout_secs.is_none());
@@ -167,7 +191,7 @@ mod tests {
         // cleartext PIN/key interface. It must be a hard error instead.
         let yaml = "vendor: thales_payshield\naws:\n  region: us-east-1\n\
                     listen:\n  host: 127.0.0.1\n  tsl:\n    cert_file: /x\n    key_file: /y\n";
-        let err = serde_yaml::from_str::<ProxyConfig>(yaml).expect_err("must reject unknown key");
+        let err = serde_saphyr::from_str::<ProxyConfig>(yaml).expect_err("must reject unknown key");
         assert!(
             err.to_string().contains("tsl") || err.to_string().contains("unknown field"),
             "unexpected error: {err}"
@@ -181,7 +205,7 @@ mod tests {
         let yaml = "vendor: thales_payshield\naws:\n  region: us-east-1\n\
                     listen:\n  tls:\n    cert_flie: /x\n    key_file: /y\n";
         assert!(
-            serde_yaml::from_str::<ProxyConfig>(yaml).is_err(),
+            serde_saphyr::from_str::<ProxyConfig>(yaml).is_err(),
             "misspelled nested tls field must be rejected"
         );
     }
@@ -189,6 +213,6 @@ mod tests {
     #[test]
     fn unknown_top_level_key_is_rejected() {
         let yaml = format!("{MINIMAL}not_a_real_key: 1\n");
-        assert!(serde_yaml::from_str::<ProxyConfig>(&yaml).is_err());
+        assert!(serde_saphyr::from_str::<ProxyConfig>(&yaml).is_err());
     }
 }

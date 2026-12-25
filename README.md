@@ -256,7 +256,7 @@ discover:
     # server_name: hsm.example.local             # optional — override if HSM cert SAN doesn't match host
 ```
 
-Omit `tls:` on either side for plaintext. Acceptable for local development; not for production. To use a FIPS-capable TLS backend, swap the `ring` feature for `aws-lc-rs` in `Cargo.toml` and recompile — no other code changes needed. The crypto provider is selected at compile time via the feature flag. Note: `aws-lc-rs` provides a FIPS-capable backend but FIPS mode must be enabled at build time (`AWS_LC_SYS_FIPS=1`); a full FIPS validation requires review beyond this flag.
+Omit `tls:` on either side for plaintext. Acceptable for local development; not for production. The TLS crypto provider is `aws-lc-rs` by default, which includes the post-quantum hybrid key exchange X25519MLKEM768. It is selected at compile time; to build with `ring` instead (for a target where aws-lc-rs will not compile), use `--no-default-features --features ring,thales`. `ring` has no post-quantum key exchange and rustls has deprecated it. Note: `aws-lc-rs` provides a FIPS-capable backend but FIPS mode must be enabled at build time (`AWS_LC_SYS_FIPS=1`); a full FIPS validation requires review beyond this flag.
 
 ---
 
