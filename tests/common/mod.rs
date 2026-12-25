@@ -20,12 +20,13 @@ pub fn install_default_crypto_provider() {
 /// with `builder_with_provider` (the provider-less builders are deprecated).
 #[allow(dead_code)]
 pub fn crypto_provider() -> std::sync::Arc<rustls::crypto::CryptoProvider> {
-    // Deprecated in rustls 0.23.48 (no post-quantum); see hsm_client.rs.
-    #[cfg(feature = "ring")]
+    // Same order as hsm_client.rs: aws-lc-rs first; ring (deprecated in
+    // rustls 0.23.48, no post-quantum) only when aws-lc-rs is off.
+    #[cfg(feature = "aws-lc-rs")]
+    let provider = rustls::crypto::aws_lc_rs::default_provider();
+    #[cfg(all(feature = "ring", not(feature = "aws-lc-rs")))]
     #[allow(deprecated)]
     let provider = rustls::crypto::ring::default_provider();
-    #[cfg(all(feature = "aws-lc-rs", not(feature = "ring")))]
-    let provider = rustls::crypto::aws_lc_rs::default_provider();
     #[cfg(not(any(feature = "ring", feature = "aws-lc-rs")))]
     compile_error!("one of features 'ring' or 'aws-lc-rs' must be enabled");
 

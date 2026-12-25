@@ -163,17 +163,17 @@ pub fn server_config_from_cert_pem(
 ) -> Arc<rustls::ServerConfig> {
     super::install_default_crypto_provider();
 
+    use rustls::pki_types::pem::PemObject;
     let cert_chain: Vec<rustls::pki_types::CertificateDer<'static>> =
-        rustls_pemfile::certs(&mut std::io::BufReader::new(cert_pem.as_bytes()))
+        rustls::pki_types::CertificateDer::pem_slice_iter(cert_pem.as_bytes())
             .collect::<Result<_, _>>()
             .expect("parse mock cert");
-    let key = rustls_pemfile::private_key(&mut std::io::BufReader::new(key_pem.as_bytes()))
-        .expect("parse mock key")
-        .expect("mock key present");
+    let key = rustls::pki_types::PrivateKeyDer::from_pem_slice(key_pem.as_bytes())
+        .expect("parse mock key");
 
     let cfg = if let Some(ca_pem) = client_ca_pem {
         let mut roots = rustls::RootCertStore::empty();
-        for cert in rustls_pemfile::certs(&mut std::io::BufReader::new(ca_pem.as_bytes())) {
+        for cert in rustls::pki_types::CertificateDer::pem_slice_iter(ca_pem.as_bytes()) {
             roots
                 .add(cert.expect("parse mock client CA"))
                 .expect("add client CA");

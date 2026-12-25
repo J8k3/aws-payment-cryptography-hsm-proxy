@@ -37,9 +37,9 @@ jobs:
       matrix:
         include:
           - name: no-vendor (framework only)
-            features: --no-default-features --features ring
-          - name: thales + aws-lc-rs
-            features: --no-default-features --features aws-lc-rs,thales
+            features: --no-default-features --features aws-lc-rs
+          - name: thales + ring
+            features: --no-default-features --features ring,thales
           - name: all-features
             features: --all-features
     name: features / ${{ matrix.name }}

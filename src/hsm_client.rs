@@ -134,15 +134,15 @@ where
 /// The crate's rustls crypto provider, selected by cargo feature. Shared with
 /// the inbound listener's TLS setup in `server`.
 pub(crate) fn default_crypto_provider() -> Arc<rustls::crypto::CryptoProvider> {
-    // rustls 0.23.48 deprecated the ring provider because ring has no post-quantum
-    // key exchange. ring stays the default here until the default moves to
-    // aws-lc-rs (already supported: build with --no-default-features --features
-    // aws-lc-rs,thales); that switch is a separate decision.
-    #[cfg(feature = "ring")]
+    // aws-lc-rs is the default and wins when both features are on: it has the
+    // post-quantum hybrid key exchange (X25519MLKEM768), and rustls 0.23.48
+    // deprecated the ring provider for lacking it. ring remains available for
+    // builds that cannot compile aws-lc-rs (--no-default-features --features ring).
+    #[cfg(feature = "aws-lc-rs")]
+    return Arc::new(rustls::crypto::aws_lc_rs::default_provider());
+    #[cfg(all(feature = "ring", not(feature = "aws-lc-rs")))]
     #[allow(deprecated)]
     return Arc::new(rustls::crypto::ring::default_provider());
-    #[cfg(all(feature = "aws-lc-rs", not(feature = "ring")))]
-    return Arc::new(rustls::crypto::aws_lc_rs::default_provider());
     #[cfg(not(any(feature = "ring", feature = "aws-lc-rs")))]
     compile_error!("one of features 'ring' or 'aws-lc-rs' must be enabled");
 }
@@ -151,17 +151,15 @@ pub(crate) fn default_crypto_provider() -> Arc<rustls::crypto::CryptoProvider> {
 /// `ForwardTlsConfig`. Requires CA file; client cert + key are optional and
 /// must be provided together when present (for mTLS).
 fn build_forward_tls_connector(cfg: &ForwardTlsConfig) -> Result<tokio_rustls::TlsConnector> {
+    use rustls::pki_types::pem::PemObject;
     use rustls::pki_types::{CertificateDer, PrivateKeyDer};
-    use rustls_pemfile::{certs, private_key};
-    use std::fs::File;
-    use std::io::BufReader;
 
     let provider = default_crypto_provider();
 
     let mut root_store = rustls::RootCertStore::empty();
-    for cert in certs(&mut BufReader::new(File::open(&cfg.ca_file).map_err(
-        |e| anyhow::anyhow!("opening ca_file {}: {e}", cfg.ca_file.display()),
-    )?)) {
+    for cert in CertificateDer::pem_file_iter(&cfg.ca_file)
+        .map_err(|e| anyhow::anyhow!("opening ca_file {}: {e}", cfg.ca_file.display()))?
+    {
         root_store
             .add(cert.map_err(|e| anyhow::anyhow!("reading CA cert: {e}"))?)
             .map_err(|e| anyhow::anyhow!("adding CA cert to root store: {e}"))?;
@@ -174,18 +172,16 @@ fn build_forward_tls_connector(cfg: &ForwardTlsConfig) -> Result<tokio_rustls::T
 
     let client_cfg = match (&cfg.client_cert_file, &cfg.client_key_file) {
         (Some(cert_path), Some(key_path)) => {
-            let cert_chain: Vec<CertificateDer<'static>> =
-                certs(&mut BufReader::new(File::open(cert_path).map_err(|e| {
+            let cert_chain: Vec<CertificateDer<'static>> = CertificateDer::pem_file_iter(cert_path)
+                .map_err(|e| {
                     anyhow::anyhow!("opening client_cert_file {}: {e}", cert_path.display())
-                })?))
+                })?
                 .collect::<Result<_, _>>()
                 .map_err(|e| anyhow::anyhow!("parsing client_cert_file: {e}"))?;
             let key_der: PrivateKeyDer<'static> =
-                private_key(&mut BufReader::new(File::open(key_path).map_err(|e| {
-                    anyhow::anyhow!("opening client_key_file {}: {e}", key_path.display())
-                })?))
-                .map_err(|e| anyhow::anyhow!("parsing client_key_file: {e}"))?
-                .ok_or_else(|| anyhow::anyhow!("no private key found in {}", key_path.display()))?;
+                PrivateKeyDer::from_pem_file(key_path).map_err(|e| {
+                    anyhow::anyhow!("reading client_key_file {}: {e}", key_path.display())
+                })?;
             builder
                 .with_client_auth_cert(cert_chain, key_der)
                 .map_err(|e| anyhow::anyhow!("building forward mTLS client config: {e}"))?
