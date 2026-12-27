@@ -18,8 +18,11 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
       - uses: dtolnay/rust-toolchain@stable
-      - uses: Swatinem/rust-cache@v2
+      # No build cache in the release job: a poisoned cache could end up in a
+      # published, attested binary.
       # Sanity gate: don't ship a binary from a commit that doesn't build
       # cleanly or whose non-ignored tests fail. The integration suite that
       # talks to live APC is #[ignore]'d; the in-process suites
@@ -41,7 +44,7 @@ jobs:
       - name: Locate release notes
         id: notes
         run: |
-          notes_file="release-notes-${{ github.ref_name }}.md"
+          notes_file="release-notes-${GITHUB_REF_NAME}.md"
           if [ -f "$notes_file" ]; then
             echo "file=$notes_file" >> "$GITHUB_OUTPUT"
             echo "flag=--notes-file" >> "$GITHUB_OUTPUT"
@@ -53,9 +56,11 @@ jobs:
       - name: Create GitHub Release
         env:
           GH_TOKEN: ${{ github.token }}
+          NOTES_FILE: ${{ steps.notes.outputs.file }}
         run: |
-          gh release delete "${{ github.ref_name }}" --yes 2>/dev/null || true
-          gh release create "${{ github.ref_name }}" \
+          if [ -n "$NOTES_FILE" ]; then notes=(--notes-file "$NOTES_FILE"); else notes=(--generate-notes); fi
+          gh release delete "$GITHUB_REF_NAME" --yes 2>/dev/null || true
+          gh release create "$GITHUB_REF_NAME" \
             target/release/apc-proxy \
-            --title "apc-hsm-proxy ${{ github.ref_name }}" \
-            ${{ steps.notes.outputs.flag }} ${{ steps.notes.outputs.file }}
+            --title "apc-hsm-proxy $GITHUB_REF_NAME" \
+            "${notes[@]}"
