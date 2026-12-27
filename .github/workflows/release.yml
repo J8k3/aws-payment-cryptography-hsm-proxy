@@ -17,10 +17,16 @@ jobs:
       artifact-metadata: write # actions/attest: creates the artifact storage record
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: dtolnay/rust-toolchain@stable
+      # rustup is preinstalled on GitHub's runners; this replaces the
+      # dtolnay/rust-toolchain action, whose @stable ref is a branch that can't be
+      # pinned to a release.
+      - name: Install Rust (stable)
+        run: |
+          rustup toolchain install stable --profile minimal --component rustfmt,clippy --no-self-update
+          rustup default stable
       # No build cache in the release job: a poisoned cache could end up in a
       # published, attested binary.
       # Sanity gate: don't ship a binary from a commit that doesn't build
@@ -35,7 +41,7 @@ jobs:
       # Public Good instance, recorded in its transparency log). Verify a
       # download with: gh attestation verify apc-proxy -R J8k3/aws-payment-cryptography-hsm-proxy
       - name: Attest build provenance
-        uses: actions/attest@v4
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
         with:
           subject-path: target/release/apc-proxy
       - name: Extract version from tag
